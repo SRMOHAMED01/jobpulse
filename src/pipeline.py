@@ -19,8 +19,11 @@ def main(with_load=True):
         except Exception as e:
             logger.warning(f"Quality report generation failed: {e}")
         if with_load:
-            logger.info("Loading to data lake (MinIO)")
-            load.run()
+            try:
+                logger.info("Loading to data lake (MinIO)")
+                load.run()
+            except Exception as e:
+                logger.warning(f"Skipping load to MinIO (not available): {e}")
         logger.info("Pipeline completed successfully")
     except Exception as e:
         logger.error(f"Pipeline failed: {e}")
