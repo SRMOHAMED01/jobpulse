@@ -119,6 +119,11 @@ services:
       - ../logs:/opt/airflow/logs
       - ..:/opt/airflow/jobpulse
     command: airflow webserver
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   airflow-scheduler:
     image: apache/airflow:2.10.5
