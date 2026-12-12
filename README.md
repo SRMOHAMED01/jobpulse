@@ -1,46 +1,66 @@
-# JobPulse – Job Market Data Pipeline
+# JobPulse — Job Market Data Pipeline
 
-Pipeline ETL qui récupère des offres d'emploi (API publique), les nettoie, les stocke et sort des indicateurs sur le marché.
+JobPulse is an end-to-end data engineering project that collects remote job offers, cleans and standardizes the records, publishes data products, and exposes market KPIs.
 
-```
-API (Remotive) → extract.py → transform.py → load.py → analyze.py
-                     │             │            │           │
-                  Bronze         Silver     MinIO (S3)     Gold
-                (JSON brut)   (CSV propre)  (data lake)  (KPI CSV)
-                         ▲ orchestré par Airflow ▲
-```
+## Project status
 
-## Structure
+The core pipeline is implemented and unit-tested. Advanced components such as Kafka, Spark/Delta Lake, dbt, PostgreSQL, Airflow, and the FastAPI service are included as progressively integrated modules.
 
-```
-jobpulse/
-├── src/
-│   ├── config.py        # chemins et paramètres (un seul endroit)
-│   ├── extract.py       # 1. API -> data/bronze/*.json
-│   ├── transform.py     # 2. Bronze -> data/silver/jobs_clean.csv
-│   ├── load.py          # 3. Silver -> MinIO / S3
-│   ├── analyze.py       # 4. Silver -> data/gold/*.csv (KPI)
-│   └── pipeline.py      # lance les 4 étapes dans l'ordre
-├── dags/
-│   └── jobpulse_dag.py  # DAG Airflow (extract >> transform >> load >> analyze)
-├── tests/
-│   └── test_transform.py
-├── data/
-│   ├── bronze/          # données brutes, jamais modifiées
-│   ├── silver/          # données nettoyées
-│   └── gold/            # tables d'analyse / KPI
-├── infrastructure/
-│   └── docker-compose.yml   # MinIO (S3 local)
-├── docs/
-│   └── architecture.md
-├── .env.example
-├── .gitignore
-└── requirements.txt
+## Data flow
+
+```text
+Data sources
+  ├── Remotive API
+  └── Scrapy/Jobicy ingestion
+          │
+          ▼
+Bronze data (JSON/JSONL)
+          │
+          ▼
+Data cleaning and validation
+          │
+          ▼
+Silver data (CSV or Delta Lake)
+          │
+          ├── Data quality report
+          ├── Gold KPI CSV files
+          └── PostgreSQL/dbt data models
+                    │
+                    ▼
+             FastAPI / BI consumers
 ```
 
-## Démarrage
+## Repository structure
 
-Python 3.11 est requis pour les dépendances Spark et Delta Lake.
+```text
+api/                      FastAPI KPI endpoints
+src/                      Core ETL pipeline modules
+ingestion/                Scrapy spiders and Kafka ingestion
+processing/spark/         Spark and Delta Lake jobs
+orchestration/dags/       Airflow DAGs
+transformations/dbt_project/ dbt staging and mart models
+infrastructure/           Docker Compose infrastructure
+monitoring/               Runtime metrics collection
+tests/                    Unit and integration tests
+data/                     Local Bronze, Silver, Gold, and quarantine data
+docs/                     Architecture documentation
+```
+
+## Core pipeline
+
+1. `src.extract` retrieves jobs from the configured API and writes immutable Bronze JSON.
+2. `src.transform` validates records, removes duplicates, cleans fields, and writes Silver CSV.
+3. `src.analyze` creates top-company, top-skill, and top-location KPI files.
+4. `src.load` uploads Bronze, Silver, and Gold files to MinIO or S3.
+5. `src.quality_report` produces a JSON data-quality report.
+
+## Requirements
+
+- Python 3.11
+- Docker Desktop with Compose
+- Optional: PostgreSQL, Kafka, Spark, dbt, and Airflow components
+
+## Local setup
 
 ```powershell
 py -3.11 -m venv .venv
@@ -48,18 +68,40 @@ py -3.11 -m venv .venv
 python -m pip install --upgrade pip setuptools wheel
 pip install -e ".[dev]"
 Copy-Item .env.example .env
-
-# lancer MinIO (stockage S3 local) - optionnel au début
-docker compose -f infrastructure/docker-compose.yml up -d
-
-# lancer tout le pipeline
-python -m src.pipeline
-
-# lancer les tests
-pytest
 ```
 
-Installer les fonctionnalités optionnelles uniquement lorsque nécessaires :
+Run the unit tests:
+
+```powershell
+pytest tests -v
+```
+
+Run the core pipeline:
+
+```powershell
+python -m src.pipeline
+```
+
+Start local infrastructure:
+
+```powershell
+docker compose -f infrastructure/docker-compose.yml up -d
+```
+
+Available services:
+
+| Service | Address |
+|---|---|
+| MinIO API | http://localhost:9000 |
+| MinIO console | http://localhost:9001 |
+| PostgreSQL | localhost:5432 |
+| Kafka | localhost:9092 |
+| Kafdrop | http://localhost:19000 |
+| Airflow | http://localhost:8080 |
+
+Default development credentials are defined in `.env.example` and the Compose file. Change them before any shared or production deployment.
+
+## Optional dependencies
 
 ```powershell
 pip install -e ".[api]"
@@ -70,16 +112,47 @@ pip install -e ".[scrapy]"
 pip install -e ".[spark]"
 ```
 
-## Pourquoi Bronze / Silver / Gold ?
+## Data layers
 
-- **Bronze** : données brutes, telles que reçues. Si on fait une erreur plus tard, on peut tout refaire.
-- **Silver** : données nettoyées (types corrects, doublons supprimés).
-- **Gold** : résultats prêts à lire (top compétences, top entreprises...).
+- **Bronze:** raw source data preserved for replay and auditability.
+- **Silver:** validated and deduplicated analytical records.
+- **Gold:** aggregated KPI datasets ready for reporting.
+- **Quarantine:** invalid records with rejection reasons.
 
 ## Roadmap
 
-1. Version simple (ce dépôt) : Requests + Pandas + MinIO
-2. Ajouter Airflow (DAG déjà prêt dans `dags/`)
-3. Ajouter tests qualité + détection des doublons
-4. Ajouter dbt + PostgreSQL pour la couche Gold
-5. Ajouter Scrapy (2e source), puis Azure/Spark seulement si nécessaire
+### Completed foundations
+
+- [x] Core API extraction
+- [x] Bronze-to-Silver transformation
+- [x] Duplicate and required-field validation
+- [x] Gold KPI generation
+- [x] MinIO/S3 upload support
+- [x] Data-quality reporting
+- [x] Docker services for MinIO, Kafka, PostgreSQL, and Airflow
+- [x] Unit tests and GitHub Actions CI
+
+### Next priorities
+
+- [ ] Stabilize and integrate the core ETL DAG
+- [ ] Add pipeline metrics to every run
+- [ ] Add PostgreSQL schemas and dbt models
+- [ ] Add dbt data tests and source freshness checks
+- [ ] Fully connect Scrapy and Kafka ingestion
+- [ ] Implement real Spark SCD2 change detection
+- [ ] Serve Gold data from PostgreSQL through FastAPI
+- [ ] Add integration and infrastructure tests
+- [ ] Publish a complete architecture and operations guide
+
+## Contributing
+
+Before committing:
+
+```powershell
+pytest tests -v
+docker compose -f infrastructure/docker-compose.yml config --quiet
+```
+
+## License
+
+License not yet specified.
