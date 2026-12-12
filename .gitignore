@@ -6,4 +6,5 @@ data/bronze/*
 data/silver/*
 data/gold/*
 data/quarantine/*
+logs/*
 !data/*/.gitkeep
