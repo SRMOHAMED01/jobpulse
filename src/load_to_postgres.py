@@ -8,12 +8,10 @@ logger = get_logger("load_to_postgres")
 
 
 def get_engine():
-    user = config.__dict__.get('PG_USER', 'postgres')
-    password = config.__dict__.get('PG_PASSWORD', 'postgres')
-    host = config.__dict__.get('PG_HOST', 'localhost')
-    port = config.__dict__.get('PG_PORT', '5432')
-    db = config.__dict__.get('PG_DB', 'jobpulse')
-    url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{db}"
+    url = (
+        f"postgresql+psycopg2://{config.PG_USER}:{config.PG_PASSWORD}"
+        f"@{config.PG_HOST}:{config.PG_PORT}/{config.PG_DB}"
+    )
     return create_engine(url)
 
 
