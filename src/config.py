@@ -23,6 +23,12 @@ S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "minioadmin")
 S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "minioadmin")
 S3_BUCKET = os.getenv("S3_BUCKET", "jobpulse")
 
+PG_HOST = os.getenv("PG_HOST", "localhost")
+PG_PORT = int(os.getenv("PG_PORT", "5432"))
+PG_DB = os.getenv("PG_DB", "jobpulse")
+PG_USER = os.getenv("PG_USER", "postgres")
+PG_PASSWORD = os.getenv("PG_PASSWORD", "postgres")
+
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 
@@ -32,7 +38,7 @@ def validate_config():
     for d in required_dirs:
         d.mkdir(parents=True, exist_ok=True)
         logger.debug(f"Ensured directory exists: {d}")
-    
+
     logger.info("Configuration validated successfully")
     return True
 
